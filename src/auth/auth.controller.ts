@@ -1,9 +1,17 @@
-// src/auth/auth.controller.ts
-import { Controller, Post, Body, UseGuards, Get, Headers } from '@nestjs/common';
+// src/auth/auth.controller.ts (updated with OAuth)
+import { Controller, Post, Body, UseGuards, Get, Headers, Query, Res } from '@nestjs/common';
+import { Response } from 'express';
 import { AuthService } from './auth.service';
 import { AuthGuard } from './auth.guard';
 import { CurrentUser } from './user.decorator';
-import { SignUpDto, SignInDto, ResetPasswordDto, UpdatePasswordDto, RefreshTokenDto } from './dto/auth.dto';
+import {
+	SignUpDto,
+	SignInDto,
+	ResetPasswordDto,
+	UpdatePasswordDto,
+	RefreshTokenDto,
+	OAuthSignInDto,
+} from './dto/auth.dto';
 
 @Controller('auth')
 export class AuthController {
@@ -18,6 +26,42 @@ export class AuthController {
 	@Post('signin')
 	async signIn(@Body() signInDto: SignInDto) {
 		return this.authService.signIn(signInDto.email, signInDto.password);
+	}
+
+	@Post('oauth/signin')
+	async signInWithOAuth(@Body() oauthDto: OAuthSignInDto) {
+		return this.authService.signInWithOAuth(oauthDto);
+	}
+
+	@Get('oauth/callback')
+	async handleOAuthCallback(
+		@Query('access_token') accessToken: string,
+		@Query('refresh_token') refreshToken: string,
+		@Query('error') error: string,
+		@Query('error_description') errorDescription: string,
+		@Res() res: Response,
+	) {
+		if (error) {
+			// Redirect to frontend with error
+			return res.redirect(
+				`${process.env.FRONTEND_URL}/auth/error?error=${encodeURIComponent(errorDescription || error)}`,
+			);
+		}
+
+		try {
+			const result = await this.authService.handleOAuthCallback(accessToken, refreshToken);
+
+			// Redirect to frontend with tokens
+			const params = new URLSearchParams({
+				access_token: result.session.access_token,
+				refresh_token: result.session.refresh_token,
+				needs_setup: result.needsSetup.toString(),
+			});
+
+			return res.redirect(`${process.env.FRONTEND_URL}/auth/callback?${params}`);
+		} catch (error) {
+			return res.redirect(`${process.env.FRONTEND_URL}/auth/error?error=${encodeURIComponent(error.message)}`);
+		}
 	}
 
 	@Post('signout')
@@ -55,6 +99,7 @@ export class AuthController {
 				id: user.id,
 				email: user.email,
 				emailConfirmed: user.email_confirmed_at !== null,
+				provider: user.app_metadata?.provider || 'email',
 				createdAt: user.created_at,
 			},
 			profile: userProfile,
