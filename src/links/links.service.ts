@@ -2,7 +2,7 @@
 import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service';
 import { linkBlocks, landingPages } from '../database/schema';
-import { eq, and, gte, sql } from 'drizzle-orm';
+import { eq, and, gte, lte, sql } from 'drizzle-orm';
 import { CreateLinkDto } from './dto/create-link.dto';
 import { UpdateLinkDto } from './dto/update-link.dto';
 
@@ -121,6 +121,7 @@ export class LinksService {
 		}
 	}
 
+	// Add this method to src/links/links.service.ts
 	async getLinkForRedirect(linkId: string, userId: string) {
 		const [link] = await this.databaseService.db
 			.select({
@@ -131,10 +132,17 @@ export class LinksService {
 			})
 			.from(linkBlocks)
 			.innerJoin(landingPages, eq(linkBlocks.pageId, landingPages.id))
-			.where(and(eq(linkBlocks.id, linkId), eq(landingPages.userId, userId), eq(linkBlocks.isVisible, true)));
+			.where(
+				and(
+					eq(linkBlocks.id, linkId),
+					eq(landingPages.userId, userId),
+					eq(linkBlocks.isVisible, true),
+					eq(landingPages.isPublished, true),
+				),
+			);
 
 		if (!link) {
-			throw new NotFoundException('Link not found');
+			throw new NotFoundException('Link not found or not accessible');
 		}
 
 		return link;
@@ -149,7 +157,7 @@ export class LinksService {
 					order: sql`${linkBlocks.order} - 1`,
 				})
 				.where(
-					and(eq(linkBlocks.pageId, pageId), gte(linkBlocks.order, oldOrder + 1), gte(newOrder, linkBlocks.order)),
+					and(eq(linkBlocks.pageId, pageId), gte(linkBlocks.order, oldOrder + 1), lte(linkBlocks.order, newOrder)),
 				);
 		} else {
 			// Moving up: shift links down
@@ -159,7 +167,7 @@ export class LinksService {
 					order: sql`${linkBlocks.order} + 1`,
 				})
 				.where(
-					and(eq(linkBlocks.pageId, pageId), gte(linkBlocks.order, newOrder), gte(oldOrder - 1, linkBlocks.order)),
+					and(eq(linkBlocks.pageId, pageId), gte(linkBlocks.order, newOrder), lte(linkBlocks.order, oldOrder - 1)),
 				);
 		}
 	}

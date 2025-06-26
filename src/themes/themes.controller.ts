@@ -2,7 +2,6 @@
 import { Controller, Get, Post, Put, Delete, Body, Param, UseGuards, Query } from '@nestjs/common';
 import { ThemesService } from './themes.service';
 import { AuthGuard } from '../auth/auth.guard';
-import { OptionalAuthGuard } from '../auth/optional-auth.guard';
 import { CurrentUser } from '../auth/user.decorator';
 import { CreateThemeDto } from './dto/create-theme.dto';
 
@@ -11,7 +10,7 @@ export class ThemesController {
 	constructor(private themesService: ThemesService) {}
 
 	@Get()
-	@UseGuards(OptionalAuthGuard)
+
 	async getThemes(@CurrentUser() user: any) {
 		// Get user's plan type to filter themes
 		const userPlanType = user?.planType || 'free';

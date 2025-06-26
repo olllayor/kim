@@ -1,6 +1,7 @@
 // src/auth/auth.controller.ts (updated with OAuth)
 import { Controller, Post, Body, UseGuards, Get, Headers, Query, Res } from '@nestjs/common';
 import { Response } from 'express';
+import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiBody, ApiQuery, ApiHeader } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
 import { AuthGuard } from './auth.guard';
 import { CurrentUser } from './user.decorator';
@@ -13,16 +14,25 @@ import {
 	OAuthSignInDto,
 } from './dto/auth.dto';
 
+@ApiTags('auth')
 @Controller('auth')
 export class AuthController {
 	constructor(private authService: AuthService) {}
 
+	@ApiOperation({ summary: 'Sign up a new user' })
+	@ApiResponse({ status: 201, description: 'User successfully created' })
+	@ApiResponse({ status: 400, description: 'Invalid input or user already exists' })
+	@ApiBody({ type: SignUpDto })
 	@Post('signup')
 	async signUp(@Body() signUpDto: SignUpDto) {
 		const { email, password, ...metadata } = signUpDto;
 		return this.authService.signUp(email, password, metadata);
 	}
 
+	@ApiOperation({ summary: 'Sign in an existing user' })
+	@ApiResponse({ status: 200, description: 'User successfully signed in' })
+	@ApiResponse({ status: 401, description: 'Invalid credentials' })
+	@ApiBody({ type: SignInDto })
 	@Post('signin')
 	async signIn(@Body() signInDto: SignInDto) {
 		return this.authService.signIn(signInDto.email, signInDto.password);

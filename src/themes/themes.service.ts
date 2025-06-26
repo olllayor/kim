@@ -7,147 +7,136 @@ import { CreateThemeDto } from './dto/create-theme.dto';
 
 @Injectable()
 export class ThemesService {
-  constructor(private databaseService: DatabaseService) {}
+	constructor(private databaseService: DatabaseService) {}
 
-  async createTheme(createThemeDto: CreateThemeDto) {
-    const [theme] = await this.databaseService.db
-      .insert(themes)
-      .values(createThemeDto)
-      .returning();
+	async createTheme(createThemeDto: CreateThemeDto) {
+		const [theme] = await this.databaseService.db.insert(themes).values(createThemeDto).returning();
 
-    return theme;
-  }
+		return theme;
+	}
 
-  async getAllThemes(userPlanType: string = 'free') {
-    let whereClause = eq(themes.isActive, true);
+	async getAllThemes(userPlanType: string = 'free') {
+		let whereClause: any;
 
-    // If user is on free plan, exclude premium themes
-    if (userPlanType === 'free') {
-      whereClause = and(eq(themes.isActive, true), eq(themes.isPremium, false));
-    }
+		if (userPlanType === 'free') {
+			whereClause = and(eq(themes.isActive, true), eq(themes.isPremium, false));
+		} else {
+			whereClause = eq(themes.isActive, true);
+		}
 
-    const allThemes = await this.databaseService.db
-      .select()
-      .from(themes)
-      .where(whereClause)
-      .orderBy(themes.name);
+		const allThemes = await this.databaseService.db.select().from(themes).where(whereClause).orderBy(themes.name);
 
-    return allThemes;
-  }
+		return allThemes;
+	}
 
-  async getThemeById(themeId: string) {
-    const [theme] = await this.databaseService.db
-      .select()
-      .from(themes)
-      .where(eq(themes.id, themeId));
+	async getThemeById(themeId: string) {
+		const [theme] = await this.databaseService.db.select().from(themes).where(eq(themes.id, themeId));
 
-    if (!theme) {
-      throw new NotFoundException('Theme not found');
-    }
+		if (!theme) {
+			throw new NotFoundException('Theme not found');
+		}
 
-    return theme;
-  }
+		return theme;
+	}
 
-  async updateTheme(themeId: string, updateData: Partial<CreateThemeDto>) {
-    const [updatedTheme] = await this.databaseService.db
-      .update(themes)
-      .set(updateData)
-      .where(eq(themes.id, themeId))
-      .returning();
+	async updateTheme(themeId: string, updateData: Partial<CreateThemeDto>) {
+		const [updatedTheme] = await this.databaseService.db
+			.update(themes)
+			.set(updateData)
+			.where(eq(themes.id, themeId))
+			.returning();
 
-    if (!updatedTheme) {
-      throw new NotFoundException('Theme not found');
-    }
+		if (!updatedTheme) {
+			throw new NotFoundException('Theme not found');
+		}
 
-    return updatedTheme;
-  }
+		return updatedTheme;
+	}
 
-  async deleteTheme(themeId: string) {
-    await this.databaseService.db
-      .delete(themes)
-      .where(eq(themes.id, themeId));
+	async deleteTheme(themeId: string) {
+		await this.databaseService.db.delete(themes).where(eq(themes.id, themeId));
 
-    return { message: 'Theme deleted successfully' };
-  }
+		return { message: 'Theme deleted successfully' };
+	}
 
-  // Generate CSS for a specific page with theme variables
-  async generatePageCSS(themeId: string, customVariables?: Record<string, string>) {
-    const theme = await this.getThemeById(themeId);
-    
-    let css = theme.cssTemplate;
-    
-    // Replace default variables
-    const defaultVariables = {
-      '--primary-color': '#007bff',
-      '--secondary-color': '#6c757d',
-      '--background-color': '#ffffff',
-      '--text-color': '#333333',
-      '--border-radius': '8px',
-      '--font-family': '"Inter", -apple-system, BlinkMacSystemFont, sans-serif',
-      '--shadow': '0 2px 10px rgba(0,0,0,0.1)',
-    };
+	// Generate CSS for a specific page with theme variables
+	async generatePageCSS(themeId: string, customVariables?: Record<string, string>) {
+		const theme = await this.getThemeById(themeId);
 
-    // Merge with custom variables
-    const variables = { ...defaultVariables, ...customVariables };
+		let css = theme.cssTemplate;
 
-    // Replace variables in CSS
-    Object.entries(variables).forEach(([key, value]) => {
-      const regex = new RegExp(`var\\(${key}\\)`, 'g');
-      css = css.replace(regex, value);
-    });
+		// Replace default variables
+		const defaultVariables = {
+			'--primary-color': '#007bff',
+			'--secondary-color': '#6c757d',
+			'--background-color': '#ffffff',
+			'--text-color': '#333333',
+			'--border-radius': '8px',
+			'--font-family': '"Inter", -apple-system, BlinkMacSystemFont, sans-serif',
+			'--shadow': '0 2px 10px rgba(0,0,0,0.1)',
+		};
 
-    return css;
-  }
+		// Merge with custom variables
+		const variables = { ...defaultVariables, ...customVariables };
 
-  // Seed default themes
-  async seedDefaultThemes() {
-    const defaultThemes = [
-      {
-        id: 'minimal',
-        name: 'Minimal',
-        description: 'Clean and minimal design',
-        cssTemplate: this.getMinimalThemeCSS(),
-        isPremium: false,
-        isActive: true,
-      },
-      {
-        id: 'dark',
-        name: 'Dark Mode',
-        description: 'Dark theme for night owls',
-        cssTemplate: this.getDarkThemeCSS(),
-        isPremium: false,
-        isActive: true,
-      },
-      {
-        id: 'gradient',
-        name: 'Gradient',
-        description: 'Beautiful gradient backgrounds',
-        cssTemplate: this.getGradientThemeCSS(),
-        isPremium: true,
-        isActive: true,
-      },
-      {
-        id: 'neon',
-        name: 'Neon',
-        description: 'Vibrant neon aesthetic',
-        cssTemplate: this.getNeonThemeCSS(),
-        isPremium: true,
-        isActive: true,
-      },
-    ];
+		// Replace variables in CSS
+		Object.entries(variables).forEach(([key, value]) => {
+			const regex = new RegExp(`var\\(${key}\\)`, 'g');
+			css = css.replace(regex, value);
+		});
 
-    for (const theme of defaultThemes) {
-      try {
-        await this.createTheme(theme);
-      } catch (error) {
-        // Theme might already exist, continue
-        console.log(`Theme ${theme.id} already exists or error:`, error.message);
-      }
-    }
-  }
+		return css;
+	}
 
-  private getMinimalThemeCSS(): string {
-    return `
+	// Seed default themes
+	async seedDefaultThemes() {
+		const defaultThemes = [
+			{
+				id: 'minimal',
+				name: 'Minimal',
+				description: 'Clean and minimal design',
+				cssTemplate: this.getMinimalThemeCSS(),
+				isPremium: false,
+				isActive: true,
+			},
+			{
+				id: 'dark',
+				name: 'Dark Mode',
+				description: 'Dark theme for night owls',
+				cssTemplate: this.getDarkThemeCSS(),
+				isPremium: false,
+				isActive: true,
+			},
+			{
+				id: 'gradient',
+				name: 'Gradient',
+				description: 'Beautiful gradient backgrounds',
+				cssTemplate: this.getGradientThemeCSS(),
+				isPremium: true,
+				isActive: true,
+			},
+			{
+				id: 'neon',
+				name: 'Neon',
+				description: 'Vibrant neon aesthetic',
+				cssTemplate: this.getNeonThemeCSS(),
+				isPremium: true,
+				isActive: true,
+			},
+		];
+
+		for (const theme of defaultThemes) {
+			try {
+				await this.createTheme(theme);
+			} catch (error) {
+				// Theme might already exist, continue
+				console.log(`Theme ${theme.id} already exists or error:`, error.message);
+			}
+		}
+	}
+
+	private getMinimalThemeCSS(): string {
+		return `
       .landing-page {
         max-width: 480px;
         margin: 0 auto;
@@ -233,10 +222,10 @@ export class ThemesService {
         color: var(--secondary-color);
       }
     `;
-  }
+	}
 
-  private getDarkThemeCSS(): string {
-    return `
+	private getDarkThemeCSS(): string {
+		return `
       .landing-page {
         max-width: 480px;
         margin: 0 auto;
@@ -323,10 +312,10 @@ export class ThemesService {
         color: #adb5bd;
       }
     `;
-  }
+	}
 
-  private getGradientThemeCSS(): string {
-    return `
+	private getGradientThemeCSS(): string {
+		return `
       .landing-page {
         max-width: 480px;
         margin: 0 auto;
@@ -414,10 +403,10 @@ export class ThemesService {
         color: rgba(255,255,255,0.8);
       }
     `;
-  }
+	}
 
-  private getNeonThemeCSS(): string {
-    return `
+	private getNeonThemeCSS(): string {
+		return `
       .landing-page {
         max-width: 480px;
         margin: 0 auto;
@@ -528,5 +517,5 @@ export class ThemesService {
         text-shadow: 0 0 5px #ffff00;
       }
     `;
-  }
+	}
 }

@@ -1,7 +1,7 @@
-// src/pages/pages.service.ts
+// src/pages/pages.service.ts (add missing imports)
 import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service';
-import { landingPages, linkBlocks, themes, users } from '../database/schema';
+import { landingPages, linkBlocks, users, themes } from '../database/schema';
 import { eq, and, desc, sql } from 'drizzle-orm';
 import { CreatePageDto } from './dto/create-page.dto';
 import { UpdatePageDto } from './dto/update-page.dto';
@@ -62,6 +62,35 @@ export class PagesService {
 		};
 	}
 
+	async getPageWithTheme(pageId: string, userId?: string) {
+		const page = await this.getPageById(pageId, userId);
+
+		const links = await this.databaseService.db
+			.select()
+			.from(linkBlocks)
+			.where(and(eq(linkBlocks.pageId, pageId), eq(linkBlocks.isVisible, true)))
+			.orderBy(linkBlocks.order);
+
+		// Get theme details
+		let theme: any = null;
+		if (page.themeId) {
+			try {
+				const [themeResult] = await this.databaseService.db.select().from(themes).where(eq(themes.id, page.themeId));
+
+				theme = themeResult || null;
+			} catch (error) {
+				// If theme not found, use default
+				theme = { id: 'minimal', name: 'Minimal' };
+			}
+		}
+
+		return {
+			...page,
+			links,
+			theme,
+		};
+	}
+
 	async updatePage(pageId: string, userId: string, updatePageDto: UpdatePageDto) {
 		// First check if page exists and user owns it
 		await this.getPageById(pageId, userId);
@@ -98,36 +127,6 @@ export class PagesService {
 			.where(eq(landingPages.id, pageId));
 	}
 
-	// Add this method to src/pages/pages.service.ts
-	async getPageWithTheme(pageId: string, userId?: string) {
-		const page = await this.getPageById(pageId, userId);
-
-		const links = await this.databaseService.db
-			.select()
-			.from(linkBlocks)
-			.where(and(eq(linkBlocks.pageId, pageId), eq(linkBlocks.isVisible, true)))
-			.orderBy(linkBlocks.order);
-
-		// Get theme details
-		let theme = null;
-		if (page.themeId) {
-			try {
-				const [themeResult] = await this.databaseService.db.select().from(themes).where(eq(themes.id, page.themeId));
-
-				theme = themeResult as any;
-			} catch (error) {
-				// If theme not found, use default
-				theme = { id: 'minimal', name: 'Minimal' } as any;
-			}
-		}
-
-		return {
-			...page,
-			links,
-			theme,
-		};
-	}
-
 	async getPublishedPageByUsername(username: string) {
 		const pages = await this.databaseService.db
 			.select({
@@ -140,6 +139,8 @@ export class PagesService {
 				seoDescription: landingPages.seoDescription,
 				viewCount: landingPages.viewCount,
 				userId: landingPages.userId,
+				createdAt: landingPages.createdAt,
+				updatedAt: landingPages.updatedAt,
 			})
 			.from(landingPages)
 			.innerJoin(users, eq(landingPages.userId, users.id))
@@ -159,9 +160,22 @@ export class PagesService {
 			.where(and(eq(linkBlocks.pageId, page.id), eq(linkBlocks.isVisible, true)))
 			.orderBy(linkBlocks.order);
 
+		// Get theme if available
+		let theme: any = null;
+		if (page.themeId) {
+			try {
+				const [themeResult] = await this.databaseService.db.select().from(themes).where(eq(themes.id, page.themeId));
+
+				theme = themeResult || null;
+			} catch (error) {
+				theme = { id: 'minimal', name: 'Minimal' };
+			}
+		}
+
 		return {
 			...page,
 			links,
+			theme,
 		};
 	}
 }
